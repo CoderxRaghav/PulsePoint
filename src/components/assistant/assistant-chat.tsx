@@ -56,6 +56,26 @@ function statusMessage(status: number, retryAfterSeconds?: number, serverError?:
   }
 }
 
+// Neon Violet + Indigo Glassmorphism theme constants
+const NEON_VIOLET = "#A855F7";
+const ELECTRIC_PURPLE = "#7C3AED";
+const VIOLET_GLOW = "#D946EF";
+const VIOLET_BORDER = "rgba(168, 85, 247, 0.25)";
+const VIOLET_BORDER_STRONG = "rgba(168, 85, 247, 0.4)";
+const VIOLET_ASSISTANT_BUBBLE = "rgba(245, 240, 255, 0.95)";
+const INK = "#1E1B2E";
+const INK_SOFT = "#4C4566";
+const INK_MUTED = "#7C7399";
+const WHITE = "#FFFFFF";
+const ERROR_ROSE = "#F43F5E";
+const ERROR_ROSE_BG = "rgba(244, 63, 94, 0.1)";
+const ERROR_ROSE_BORDER = "rgba(244, 63, 94, 0.2)";
+
+const pageBackground = `linear-gradient(160deg, #120D1F 0%, #1E1B2E 50%, #0F0A1A 100%)`;
+const cardSurface = "rgba(30, 27, 46, 0.85)";
+const cardBorder = VIOLET_BORDER;
+const cardShadow = `0 20px 50px -20px rgba(30, 27, 46, 0.5), 0 0 0 1px ${VIOLET_BORDER}`;
+
 export function AssistantChat() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -139,7 +159,6 @@ export function AssistantChat() {
 
       if (!response.ok) {
         setError(statusMessage(response.status, body.retryAfterSeconds, body.error));
-        // Keep the user's message visible so they can retry or rephrase.
         return;
       }
 
@@ -164,19 +183,20 @@ export function AssistantChat() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-space-black text-warm-white">
-      <header className="sticky top-0 z-30 border-b border-charcoal-700 bg-space-black/90 backdrop-blur-xl">
+    <div className="flex min-h-screen flex-col" style={{ background: pageBackground }}>
+      <header className="sticky top-0 z-30 border-b" style={{ background: `${cardSurface}`, borderColor: cardBorder, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", boxShadow: cardShadow }}>
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 text-warm-white transition hover:text-crimson" aria-label="PulsePoint home">
+          <Link href="/" className="flex items-center gap-2 text-white transition hover:text-[#D946EF]" aria-label="PulsePoint home">
             <PulsePointIcon className="h-7 w-7" />
-            <span className="team-heading text-lg font-bold tracking-tight">PulsePoint <span className="text-crimson">Assistant</span></span>
+            <span className="team-heading text-lg font-bold tracking-tight">PulsePoint <span style={{ color: NEON_VIOLET }}>Assistant</span></span>
           </Link>
           <div className="flex items-center gap-2">
             {state === "ready" && messages.length > 0 && (
               <button
                 type="button"
                 onClick={resetConversation}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-warm-white-muted transition hover:bg-charcoal-800 hover:text-warm-white"
+                className="rounded-lg px-3 py-2 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7]"
+                style={{ background: "transparent" }}
               >
                 New chat
               </button>
@@ -188,26 +208,26 @@ export function AssistantChat() {
 
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 py-6 sm:px-6">
         {state === "loading" && (
-          <p role="status" className="py-16 text-center text-sm text-warm-white-muted">Checking assistant availability…</p>
+          <p role="status" className="py-16 text-center text-sm" style={{ color: INK_MUTED }}>Checking assistant availability…</p>
         )}
 
         {state === "error" && (
-          <div role="alert" className="mx-auto mt-12 max-w-md rounded-2xl border border-charcoal-700 bg-charcoal-900 p-6 text-center">
-            <AlertCircleIcon className="mx-auto h-8 w-8 text-crimson" />
-            <h1 className="team-heading mt-3 text-xl font-bold">Couldn&apos;t reach the assistant</h1>
-            <p className="mt-2 text-sm text-warm-white-muted">We couldn&apos;t check whether the assistant is available. Check your connection and reload the page.</p>
+          <div role="alert" className="mx-auto mt-12 max-w-md rounded-2xl p-6 text-center" style={{ borderColor: cardBorder, background: cardSurface, boxShadow: cardShadow }}>
+            <AlertCircleIcon className="mx-auto h-8 w-8" style={{ color: NEON_VIOLET }} />
+            <h1 className="team-heading mt-3 text-xl font-bold" style={{ color: WHITE }}>Couldn&apos;t reach the assistant</h1>
+            <p className="mt-2 text-sm" style={{ color: INK_SOFT }}>We couldn&apos;t check whether the assistant is available. Check your connection and reload the page.</p>
           </div>
         )}
 
         {state === "disabled" && (
-          <div role="status" className="mx-auto mt-12 max-w-md rounded-2xl border border-charcoal-700 bg-charcoal-900 p-6 text-center">
-            <SparklesIcon className="mx-auto h-8 w-8 text-warm-white-muted" />
-            <h1 className="team-heading mt-3 text-xl font-bold">Assistant unavailable</h1>
-            <p className="mt-2 text-sm leading-6 text-warm-white-muted">
+          <div role="status" className="mx-auto mt-12 max-w-md rounded-2xl p-6 text-center" style={{ borderColor: cardBorder, background: cardSurface, boxShadow: cardShadow }}>
+            <SparklesIcon className="mx-auto h-8 w-8" style={{ color: INK_MUTED }} />
+            <h1 className="team-heading mt-3 text-xl font-bold" style={{ color: WHITE }}>Assistant unavailable</h1>
+            <p className="mt-2 text-sm leading-6" style={{ color: INK_SOFT }}>
               The PulsePoint AI Assistant is not enabled right now. It is turned off by default and will only be
               switched on after it is fully verified. Check back later.
             </p>
-            <Link href="/" className="mt-5 inline-flex items-center justify-center rounded-xl bg-crimson px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-crimson-hover">
+            <Link href="/" className="mt-5 inline-flex items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition" style={{ background: `linear-gradient(135deg, ${NEON_VIOLET} 0%, ${ELECTRIC_PURPLE} 100%)`, boxShadow: `0 8px 24px -14px ${NEON_VIOLET}CC` }} onMouseEnter={(e) => { e.currentTarget.style.boxShadow = `0 12px 28px -12px ${NEON_VIOLET}EE, 0 0 0 2px ${VIOLET_GLOW}80`; }} onMouseLeave={(e) => { e.currentTarget.style.boxShadow = `0 8px 24px -14px ${NEON_VIOLET}CC`; }}>
               Back to PulsePoint
             </Link>
           </div>
@@ -215,15 +235,15 @@ export function AssistantChat() {
 
         {state === "ready" && (
           <>
-            <section aria-label="Privacy notice" className="rounded-2xl border border-charcoal-700 bg-charcoal-900/60 px-4 py-3">
-              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-warm-white-muted">
-                <SparklesIcon className="h-4 w-4 text-crimson" /> Before you ask
+            <section aria-label="Privacy notice" className="rounded-2xl p-3" style={{ borderColor: VIOLET_BORDER_STRONG, background: "rgba(245, 240, 255, 0.15)", border: `1px solid ${VIOLET_BORDER_STRONG}` }}>
+              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em]" style={{ color: INK_SOFT }}>
+                <SparklesIcon className="h-4 w-4" style={{ color: NEON_VIOLET }} /> Before you ask
               </p>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-warm-white-muted">
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5" style={{ color: INK_SOFT }}>
                 {DISCLOSURE_POINTS.map((point) => <li key={point}>{point}</li>)}
               </ul>
-              <p className="mt-2 text-xs leading-5 text-warm-white-muted">
-                <Link href="/legal" className="underline underline-offset-2 transition hover:text-warm-white">
+              <p className="mt-2 text-xs leading-5" style={{ color: INK_SOFT }}>
+                <Link href="/legal" className="underline underline-offset-2 transition hover:text-[#7C3AED]" style={{ color: ELECTRIC_PURPLE }}>
                   Privacy notice
                 </Link>
               </p>
@@ -234,13 +254,14 @@ export function AssistantChat() {
               role="log"
               aria-live="polite"
               aria-label="Conversation"
-              className="mt-4 flex-1 space-y-4 overflow-y-auto rounded-2xl border border-charcoal-700 bg-charcoal-900/40 p-4"
+              className="mt-4 flex-1 space-y-4 overflow-y-auto rounded-2xl p-4"
+              style={{ borderColor: cardBorder, background: cardSurface, boxShadow: `inset 0 2px 8px -2px rgba(30, 27, 46, 0.3), 0 0 0 1px ${VIOLET_BORDER}` }}
             >
               {messages.length === 0 ? (
                 <div className="py-10 text-center">
-                  <SparklesIcon className="mx-auto h-8 w-8 text-crimson" />
-                  <h1 className="team-heading mt-3 text-xl font-bold">Ask PulsePoint Assistant</h1>
-                  <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-warm-white-muted">
+                  <SparklesIcon className="mx-auto h-8 w-8" style={{ color: NEON_VIOLET }} />
+                  <h1 className="team-heading mt-3 text-xl font-bold" style={{ color: WHITE }}>Ask PulsePoint Assistant</h1>
+                  <p className="mx-auto mt-2 max-w-md text-sm leading-6" style={{ color: INK_SOFT }}>
                     General study questions, interview prep, and project guidance — grounded in your own PulsePoint
                     profile, teams, projects, tasks and saved events when relevant. No real-time information, and no actions taken on your behalf.
                   </p>
@@ -249,11 +270,10 @@ export function AssistantChat() {
                 messages.map((message, index) => (
                   <div key={index} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                     <div
-                      className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-6 sm:max-w-[75%] ${
-                        message.role === "user"
-                          ? "bg-crimson text-white"
-                          : "border border-charcoal-700 bg-charcoal-800 text-warm-white"
-                      }`}
+                      className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-6 sm:max-w-[75%] ${message.role === "user" ? "" : "border"}`}
+                      style={message.role === "user"
+                        ? { background: `linear-gradient(135deg, ${NEON_VIOLET} 0%, ${ELECTRIC_PURPLE} 100%)`, color: WHITE, boxShadow: `0 4px 16px -4px ${NEON_VIOLET}CC, 0 0 0 1px ${VIOLET_BORDER_STRONG}` }
+                        : { background: VIOLET_ASSISTANT_BUBBLE, color: INK, borderColor: VIOLET_BORDER_STRONG, boxShadow: `0 2px 8px -2px ${NEON_VIOLET}20` }}
                     >
                       {message.content}
                     </div>
@@ -262,7 +282,7 @@ export function AssistantChat() {
               )}
               {sending && (
                 <div className="flex justify-start" role="status">
-                  <div className="rounded-2xl border border-charcoal-700 bg-charcoal-800 px-4 py-2.5 text-sm text-warm-white-muted">
+                  <div className="rounded-2xl border px-4 py-2.5 text-sm" style={{ borderColor: VIOLET_BORDER_STRONG, background: VIOLET_ASSISTANT_BUBBLE, color: INK_SOFT }}>
                     Thinking…
                   </div>
                 </div>
@@ -270,7 +290,7 @@ export function AssistantChat() {
             </div>
 
             {error && (
-              <p role="alert" className="mt-3 flex items-start gap-2 rounded-xl border border-rose-500/20 bg-rose-500/5 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300">
+              <p role="alert" className="mt-3 flex items-start gap-2 rounded-xl px-4 py-2.5 text-sm" style={{ borderColor: ERROR_ROSE_BORDER, background: ERROR_ROSE_BG, color: ERROR_ROSE }}>
                 <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" /> {error}
               </p>
             )}
@@ -291,17 +311,27 @@ export function AssistantChat() {
                 rows={2}
                 disabled={sending}
                 placeholder="Ask a study or project question…"
-                className="max-h-40 min-h-[52px] flex-1 resize-none rounded-2xl border border-charcoal-700 bg-charcoal-900 px-4 py-3 text-sm leading-6 text-warm-white placeholder:text-warm-white-muted focus:border-crimson focus:outline-none disabled:opacity-60"
+                className="max-h-40 min-h-[52px] flex-1 resize-none rounded-2xl border px-4 py-3 text-sm leading-6 placeholder:opacity-80 focus:outline-none disabled:opacity-60 backdrop-blur-sm"
+                style={{
+                  borderColor: VIOLET_BORDER,
+                  background: "rgba(255,255,255,0.08)",
+                  color: WHITE,
+                }}
+                onFocus={(e) => { e.currentTarget.style.borderColor = ELECTRIC_PURPLE; e.currentTarget.style.boxShadow = `0 0 0 3px ${NEON_VIOLET}73`; }}
+                onBlur={(e) => { e.currentTarget.style.borderColor = VIOLET_BORDER; e.currentTarget.style.boxShadow = "none"; }}
               />
               <button
                 type="submit"
                 disabled={sending || input.trim().length === 0}
-                className="rounded-2xl bg-crimson px-5 py-3 text-sm font-semibold text-white transition hover:bg-crimson-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-2xl px-5 py-3 text-sm font-semibold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7] disabled:cursor-not-allowed disabled:opacity-50"
+                style={{ background: `linear-gradient(135deg, ${NEON_VIOLET} 0%, ${ELECTRIC_PURPLE} 100%)`, boxShadow: `0 8px 24px -14px ${NEON_VIOLET}CC` }}
+                onMouseEnter={(e) => { e.currentTarget.style.boxShadow = `0 12px 28px -12px ${NEON_VIOLET}EE, 0 0 0 2px ${VIOLET_GLOW}80`; }}
+                onMouseLeave={(e) => { e.currentTarget.style.boxShadow = `0 8px 24px -14px ${NEON_VIOLET}CC`; }}
               >
                 {sending ? "…" : "Send"}
               </button>
             </form>
-            <p className="mt-2 text-center text-[11px] leading-4 text-warm-white-muted">
+            <p className="mt-2 text-center text-[11px] leading-4" style={{ color: INK_MUTED }}>
               AI-generated — responses can be wrong. PulsePoint does not store this conversation. It cannot perform actions or access other people&apos;s data.
             </p>
           </>
