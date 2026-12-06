@@ -1,130 +1,259 @@
-# PulsePoint — Student Teammate Discovery & Project Collaboration Platform
+<p align="center">
+  <img src="public/images/hero-poster.png" alt="PulsePoint" width="120" height="120" style="border-radius: 24px;">
+</p>
 
-PulsePoint is a student-focused teammate discovery and project collaboration platform designed to help builders discover complementary peers, form agile squads, explore hackathons, and turn project ideas into shipped software.
+<h1 align="center">PulsePoint</h1>
 
-This repository contains the PulsePoint landing experience, Firebase Authentication, Supabase PostgreSQL profile and hackathon metadata, and Supabase Storage profile picture uploads.
+<p align="center">
+  <strong>Student teammate discovery, team formation, and project collaboration platform.</strong>
+</p>
+
+<p align="center">
+  <a href="#technology-stack"><img src="https://img.shields.io/badge/Next.js-16-000000?logo=next.js&logoColor=white" alt="Next.js 16"></a>
+  <a href="#technology-stack"><img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19"></a>
+  <a href="#technology-stack"><img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5"></a>
+  <a href="#technology-stack"><img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4"></a>
+  <br>
+  <a href="#technology-stack"><img src="https://img.shields.io/badge/Firebase_Auth-13-FFCA28?logo=firebase&logoColor=black" alt="Firebase Auth"></a>
+  <a href="#technology-stack"><img src="https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?logo=supabase&logoColor=white" alt="Supabase PostgreSQL"></a>
+  <a href="#technology-stack"><img src="https://img.shields.io/badge/Groq-AI_Assistant-F55036?logo=groq&logoColor=white" alt="Groq AI"></a>
+  <a href="#testing-and-quality"><img src="https://img.shields.io/badge/Tests-189_Passing-brightgreen?logo=vitest&logoColor=white" alt="189 Tests Passing"></a>
+  <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white" alt="GitHub Actions CI"></a>
+</p>
+
+<p align="center">
+  <a href="#product-overview">Product Overview</a> •
+  <a href="#product-features">Features</a> •
+  <a href="#technology-stack">Tech Stack</a> •
+  <a href="#system-architecture">Architecture</a> •
+  <a href="#security-design">Security</a> •
+  <a href="#getting-started">Getting Started</a> •
+  <a href="#environment-configuration">Environment</a> •
+  <a href="#testing-and-quality">Testing</a> •
+  <a href="#roadmap">Roadmap</a> •
+  <a href="#contributing-and-license">Contributing</a>
+</p>
+
+---
+
+## Product Overview
+
+PulsePoint solves the core friction in student software development: **finding the right people to build with**.
+
+Students spend hours posting in Discord servers, Slack channels, and LinkedIn groups trying to find teammates with complementary skills, aligned schedules, and shared project ambition. PulsePoint replaces that chaos with a structured, skill-aware platform.
+
+### What PulsePoint Does
+
+| Domain | Capability |
+|--------|------------|
+| **Teammate Discovery** | Skill-based recommendations, role matching, availability alignment |
+| **Team Formation** | Transactional team creation, join-request workflows, capacity enforcement |
+| **Project Collaboration** | Kanban task boards, project metadata, role assignment |
+| **Hackathon Discovery** | Curated, verified listings with bookmarks and registration tracking |
+| **Student Profiles** | Structured 6-section profiles with completion tracking |
+| **AI Assistant** | Groq-powered (`openai/gpt-oss-20b`), context-aware, **disabled by default** |
+
+### Current Status
+
+- **Phase 7A (AI Assistant)**: Implemented, tested, **disabled by default** (`AI_ASSISTANT_ENABLED=false`). Requires founder verification before enabling.
+- **Team Formation & Tasks**: Fully implemented with server-only RPC functions, RLS, and Supabase Storage for logos.
+- **Hackathon Curation**: Manual, human-verified pipeline. Automated connectors remain disabled pending written authorization.
+- **Authentication & Profiles**: Production-ready with Firebase OAuth (Google + GitHub) and Supabase-backed profiles.
+
+---
+
+## Product Features
+
+### Landing Experience
+- **Immersive hero** with looping space video (static poster fallback)
+- **Session-aware preloader** with accessible skip-to-content
+- **Liquid-glass navigation** with mobile drawer
+- **Interactive product preview** simulating the workspace
+- **6-card feature grid** with development status badges
+- **AI workflow demonstration** with privacy disclosure
+- **WCAG AA compliant** contrast, reduced-motion support
+
+### Authentication
+- `/sign-in` and `/sign-up` with split-screen branding
+- Google and GitHub OAuth via Firebase (popup + redirect fallback)
+- Intelligent post-auth routing: new users → `/profile/setup`, existing → `/profile`
+- Server-side token verification on every privileged route
+
+### Student Profiles
+- **Routes**: `/profile/setup` (onboarding), `/profile` (view), `/profile/edit` (editor)
+- **6 structured sections**:
+  1. Photo picker → Supabase Storage upload
+  2. Basic details (name, headline, university, degree, branch, year, city)
+  3. Categorized skills with familiarity levels
+  4. Preferred team roles (multi-select + custom)
+  5. Interests & project goals
+  6. Weekly availability & collaboration styles
+- Portfolio, GitHub, LinkedIn links
+- Real-time completion percentage + live companion preview
+- Draft saving before publishing
+
+### Team Formation & Discovery
+- `/teams` — Live directory with skill-based recommendations, filters, newest/recruiting
+- `/teams/new` — Transactional creation: team + project + first membership + required skills
+- `/teams/[id]` — Project details, members, recruitment, join-request workflow
+- `/teams/mine` — Membership dashboard; leads review requests, edit, archive, transfer leadership
+- **Join requests**: pending → accepted/rejected/withdrawn; capacity rechecked in DB transaction
+- **PostgreSQL RPC functions** for all mutations (capacity, member counts atomic)
+- **Team logos**: 5 MB upload via `POST /api/teams/logo` to `team-logos` bucket
+
+### Team Collaboration & Tasks
+- Kanban board (`todo` / `in_progress` / `done`) per project
+- Task CRUD with assignment (`you` / `teammate` / `unassigned`), due dates, status
+- Server-validated mutations via `POST /api/teams/[id]/tasks`
+- Real-time member count and open positions maintained by DB triggers
+
+### Hackathon Curation
+- **Manual-only pipeline** — no automated scraping or connectors
+- `/hackathons/manage` — Curator console (allowlist-gated via `HACKATHON_CURATOR_UIDS`)
+- Admin API: `POST /api/admin/hackathons`, suggestions queue, archive/restore
+- Verified listings only; drafts never exposed publicly
+- Bookmarks survive archival; audit log for every privileged action
+- Seed script: `npm run seed:hackathons` (validated, idempotent)
+
+### AI Assistant
+- **Phase 7A**: Authenticated endpoint (`POST/GET /api/ai/assistant`), Groq `openai/gpt-oss-20b`
+- **Phase 7B-1** (approved): Caller-scoped context — own profile, member teams, minimized tasks, saved hackathons
+- **Disabled by default** (`AI_ASSISTANT_ENABLED=false`)
+- **No persistence**, no tools, no external providers, no write operations
+- Privacy disclosure in both UIs (`/assistant` page + floating widget)
+- Per-user rate limiting (10 req/5 min + 30 req/day) + Groq org-level backstop
+
+---
+
+## Screenshots
+
+> **Note**: Product screenshots are not yet captured in the repository. The landing page hero assets (`public/images/hero-poster.png`, `public/videos/hero-space.mp4`) are reference media for prototype development. Asset-rights verification must be completed before production deployment.
+
+```markdown
+## Placeholder Structure (when screenshots are added)
+
+| Area | Screenshot |
+|------|------------|
+| Landing Hero | `docs/screenshots/landing-hero.png` |
+| Team Directory | `docs/screenshots/teams-directory.png` |
+| Team Detail | `docs/screenshots/team-detail.png` |
+| Profile Editor | `docs/screenshots/profile-editor.png` |
+| Task Board | `docs/screenshots/task-board.png` |
+| Hackathon Catalog | `docs/screenshots/hackathons-catalog.png` |
+| AI Assistant | `docs/screenshots/assistant-widget.png` |
+```
 
 ---
 
 ## Technology Stack
 
-- **Frontend & Routing:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4.
-- **Authentication & User Identity:** Firebase Authentication (Google & GitHub OAuth). The Firebase UID serves as the immutable user identity.
-- **Database:** Supabase PostgreSQL (`public.profiles` plus normalized team, project, membership, requirement, and join-request tables).
-- **File & Media Storage:** Supabase Storage (`profile-photos` and `team-logos` public buckets).
-- **Backend APIs:** Next.js Route Handlers with server-side Firebase ID token verification via `firebase-admin`.
+| Category | Technologies |
+|----------|--------------|
+| **Frontend** | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS v4 (`@tailwindcss/turbopack`) |
+| **Authentication** | Firebase Auth 13 (Google, GitHub OAuth), Firebase Admin 13 (server-side token verification) |
+| **Backend / API** | Next.js Route Handlers (server-only), custom `teamJson`/`teamError` helpers |
+| **Database** | Supabase PostgreSQL (PostgREST + direct SQL via `supabase-js`), 6 migrations |
+| **Storage** | Supabase Storage (`profile-photos`, `team-logos` public buckets, 5 MB limit) |
+| **AI Integration** | Groq (`openai/gpt-oss-20b`), OpenAI-compatible Chat Completions, server-only key |
+| **Testing** | Vitest 3, React Testing Library, JSDOM, 189 unit/integration tests |
+| **Linting** | ESLint 9 (Next.js config), TypeScript strict mode |
+| **CI** | GitHub Actions (lint → typecheck → unit tests → build) |
 
 ---
 
-## Environment Configuration
+## System Architecture
 
-Configure `.env.local` based on `.env.example`:
+```mermaid
+flowchart TB
+    subgraph Client["Browser"]
+        UI["Next.js App Router (React 19)"]
+        Auth["Firebase SDK"]
+    end
 
-```bash
-# Firebase Client (Authentication)
-NEXT_PUBLIC_FIREBASE_API_KEY=AIza...
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=pulsepoint-xxxx.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=pulsepoint-xxxx
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=pulsepoint-xxxx.appspot.com
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=123456789
-NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789:web:abcdef
+    subgraph Edge["Next.js Server"]
+        Routes["Route Handlers (/api/*)"]
+        Middleware["Auth Middleware"]
+    end
 
-# Server-only Firebase Admin (Token verification in Route Handlers)
-FIREBASE_ADMIN_PROJECT_ID=pulsepoint-xxxx
-FIREBASE_ADMIN_CLIENT_EMAIL=firebase-adminsdk-xxxxx@pulsepoint-xxxx.iam.gserviceaccount.com
-FIREBASE_ADMIN_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+    subgraph AuthLayer["Identity"]
+        FirebaseAuth["Firebase Auth (Google, GitHub)"]
+        FirebaseAdmin["Firebase Admin SDK\nToken Verification"]
+    end
 
-# Server-only Supabase Credentials (PostgreSQL & Storage)
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_SECRET_KEY=sb_secret_...
+    subgraph DataLayer["Data & Storage"]
+        SupabaseDB["Supabase PostgreSQL\n(RLS + RPC Functions)"]
+        SupabaseStorage["Supabase Storage\n(profile-photos, team-logos)"]
+    end
 
-# Optional OAuth Client ID
-NEXT_PUBLIC_FIREBASE_GITHUB_CLIENT_ID=your_github_client_id
+    subgraph AI["AI Assistant (Phase 7A)"]
+        Groq["Groq API\nopenai/gpt-oss-20b"]
+        Context["buildCallerContext()\nUid-scoped retrieval"]
+        RateLimit["Per-user Throttle\n(10/5min + 30/day)"]
+    end
+
+    UI -->|Firebase ID Token| Routes
+    Routes -->|verifyFirebaseIdToken| FirebaseAdmin
+    FirebaseAdmin -->|UID| Routes
+    Routes -->|SUPABASE_SECRET_KEY| SupabaseDB
+    Routes -->|SUPABASE_SECRET_KEY| SupabaseStorage
+    Routes -->|Auth + Enabled Check| Context
+    Context -->|Groq Chat Completions| Groq
+    Routes -->|Rate Limit| RateLimit
+
+    Auth -.-> FirebaseAuth
+    FirebaseAuth -.->|ID Token| UI
+
+    classDef server fill:#1e1e2e,color:#cdd6f4;
+    classDef client fill:#181825,color:#cdd6f4;
+    classDef data fill:#1e1e2e,color:#a6e3a1;
+    classDef ai fill:#1e1e2e,color:#fab387;
+    class Routes,Middleware,FirebaseAdmin,Context,RateLimit server;
+    class UI,Auth client;
+    class SupabaseDB,SupabaseStorage data;
+    class Groq ai;
 ```
 
-> **Security Note:** Service role keys and private keys are never imported into browser components. All database queries and avatar uploads execute through authenticated Next.js API routes that verify the caller's Firebase ID token.
+### Request Flow (Privileged Operations)
+
+```
+Browser → Firebase ID Token → Route Handler
+  → verifyFirebaseIdToken() → UID
+  → Check assistant/config flags
+  → Assemble uid-scoped context (Supabase Admin)
+  → Groq Chat Completions (server-only key)
+  → Response + metadata
+```
+
+- **Never** query `teams` or `hackathons` tables from the browser
+- **Never** expose `SUPABASE_SECRET_KEY`, `FIREBASE_ADMIN_PRIVATE_KEY`, or `GROQ_API_KEY` to client bundles
+- All mutations go through PostgreSQL RPC functions (capacity rechecked in transaction)
 
 ---
 
-## Supabase Database & Storage Setup
+## Security Design
 
-1. **Profiles Table:** Apply the migration in [`supabase/migrations/20261102000000_create_profiles.sql`](./supabase/migrations/20261102000000_create_profiles.sql).
-2. **Storage Bucket:** Create a public bucket named `profile-photos` with a 5 MB file size limit and allowed MIME types (`image/jpeg`, `image/png`, `image/webp`, `image/gif`).
-3. **Hackathon cache:** Apply `supabase/migrations/20261107000000_create_hackathons_aggregator.sql` followed by `supabase/migrations/20261107190000_harden_hackathons_sync.sql`. Event rows are a lightweight cache of externally sourced listings; bookmarks are separate and retained when an event is archived.
-4. **Source permissions:** See [`docs/hackathons-sources.md`](./docs/hackathons-sources.md). Connectors remain disabled until an authorized API/feed or written permission is documented. Public pages, reachable endpoints, and robots.txt directives alone do not grant ingestion rights. No paid provider is approved.
-5. **Team formation:** Apply [`supabase/migrations/20261112000000_create_team_formation.sql`](./supabase/migrations/20261112000000_create_team_formation.sql) after the migrations above. The migration creates the normalized team schema, server-only transactional functions, RLS protections, and the optional team-logo bucket. See [`docs/team-formation.md`](./docs/team-formation.md) for the workflow and security model.
+| Layer | Mechanism |
+|-------|-----------|
+| **Authentication** | Firebase ID token on every privileged request; verified server-side via `firebase-admin` |
+| **Authorization** | UID ownership checks; team membership verified via `team_members.user_uid = verified_uid` |
+| **Database Access** | `SUPABASE_SECRET_KEY` (service role) bypasses RLS; only used in Route Handlers after token verification |
+| **RLS Policies** | `profiles`: Firebase UID match on `auth.jwt()->>'sub'`; `teams`/`hackathons`: no client policies (server-only) |
+| **Input Validation** | Strict body parsing (32 KB limit), message limits (12 msg, 2K chars each, 8K total), schema validation |
+| **Secret Handling** | All secrets server-only (`import "server-only"` in `firebase-admin.ts`, `supabase-admin.ts`); `.env.local` gitignored; `.env.example` contains placeholders only |
+| **Rate Limiting** | Per-user in-memory throttle (10 req/5 min + 30 req/day); Groq org limits as hard backstop |
+| **AI Safety** | No tools, no URL fetching, no persistence, no write ops; system prompt enforces grounding over fluency |
 
----
+### Environment Variable Classification
 
-## Implemented Features
-
-### 1. Landing Experience
-- Looping space background with responsive static fallback (`space-background.tsx`).
-- Branded preloader with session caching (`intro-loader.tsx`).
-- Liquid glass navbar with mobile drawer navigation (`site-header.tsx`).
-- Interactive product preview, 6 platform feature cards, and AI workflow demo.
-- WCAG AA compliant contrast, reduced motion support, and skip-to-content accessibility.
-
-### 2. Authentication
-- `/sign-in` and `/sign-up` with split-screen branding card.
-- One-click **Continue with Google** and **Continue with GitHub** via Firebase popup and redirect fallbacks.
-- Intelligent post-auth routing: users without a profile are automatically routed to `/profile/setup`; users with existing profiles proceed to `/profile`.
-
-### 3. Student Profiles
-- Routes: `/profile/setup` (first-time onboarding), `/profile` (profile viewer), `/profile/edit` (editor).
-- 6-section structured form:
-  - Photo picker with local preview and Supabase Storage upload.
-  - Basic details (Full Name, Headline, University, Degree, Branch, Year, City).
-  - Categorized skills with self-assessed familiarity levels.
-  - Preferred team roles (multi-select + custom roles).
-  - Interests & project goals.
-  - Weekly availability & collaboration styles.
-  - Portfolio, GitHub, and LinkedIn links.
-- Real-time profile completion percentage indicator.
-- Live companion preview card.
-- Draft saving support (`Save draft` preserves progress before publishing).
-
-### 4. Team Formation & Discovery
-- `/teams` provides live team discovery, skill-based recommendations, filters, and newest/recruiting teams.
-- `/teams/new` creates the team, project, first membership, and required skills transactionally.
-- `/teams/[id]` shows the project, team members, recruitment details, and join-request workflow.
-- `/teams/mine` shows memberships and request statuses; team leads can review requests, edit, archive/delete, manage members, and transfer leadership.
-- Join requests are never direct membership changes. A PostgreSQL transaction rechecks team status and capacity before an accepted request adds a member.
-- Setup and server-only credentials are documented in [`docs/team-formation.md`](./docs/team-formation.md).
-
-## Getting Started
-
-### Prerequisites
-
-- **Node.js**: v20 or v24 (tested on Node v24.21.0)
-- **npm**: v10+ (tested on npm 11.19.0)
-
-### Installation
-
-```bash
-npm install
-```
-
-### Development Server
-
-```bash
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### Production Build & Static Verification
-
-```bash
-npm run build
-npm run start
-```
-
-### Linting & Code Quality
-
-```bash
-npm run lint
-```
+| Variable | Scope | Purpose |
+|----------|-------|---------|
+| `NEXT_PUBLIC_FIREBASE_*` | Client | Firebase web SDK config |
+| `FIREBASE_ADMIN_*` | Server | Token verification, Admin SDK |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Server | Database & Storage (service role) |
+| `GROQ_API_KEY` | Server | AI Assistant inference |
+| `AI_ASSISTANT_ENABLED` | Server | Kill switch (`"true"` enables) |
+| `HACKATHON_CURATOR_UIDS` | Server | Admin allowlist (comma-separated UIDs) |
+| `NEXT_PUBLIC_FIREBASE_GITHUB_CLIENT_ID` | Client | GitHub OAuth client ID |
 
 ---
 
@@ -132,81 +261,252 @@ npm run lint
 
 ```
 PulsePoint/
+├── .github/workflows/ci.yml          # CI: lint → typecheck → test → build
+├── AGENTS.md                         # Architecture invariants & environment rules
+├── docs/
+│   ├── ai/assistant.md               # AI Assistant architecture & phased scope
+│   ├── ai/matching-v1.md             # Deterministic matching rules (separate from AI)
+│   ├── hackathons-curation.md        # Manual curation runbook
+│   ├── hackathons-sources.md         # External source approval ledger
+│   ├── progress-audit.md             # Implementation decision log
+│   ├── team-formation.md             # Team workflow & security model
+│   └── technical-debt.md             # Known debt items
 ├── public/
-│   ├── ASSETS.md               # Asset sources and licensing pre-publication notice
-│   ├── images/
-│   │   └── hero-poster.png     # Static fallback poster for hero planet
-│   └── videos/
-│       └── hero-space.mp4      # Looping decorative space video
+│   ├── images/hero-poster.png        # Hero fallback (reference media)
+│   └── videos/hero-space.mp4         # Hero video (reference media)
+├── scripts/
+│   ├── seed-hackathons.mjs           # Validated seed (dry-run + apply)
+│   └── verify-seed-readonly.mjs      # Read-only verification
+├── seeds/
+│   ├── hackathons.curated.json       # Verified hackathon data
+│   └── hackathons.pending.json       # Unverified suggestions
 ├── src/
 │   ├── app/
-│   │   ├── globals.css         # Centralized design tokens, glassmorphism & buttons
-│   │   ├── layout.tsx          # Root layout, meta tags, and body styling
-│   │   ├── page.tsx            # Main landing page assembling all sections
-│   │   ├── hackathons/page.tsx # Honest hackathons placeholder route
-│   │   ├── sign-in/page.tsx    # Honest sign-in placeholder route
-│   │   └── sign-up/page.tsx    # Honest sign-up placeholder route
-│   └── components/
-│       ├── landing/
-│       │   ├── ai-preview.tsx       # AI assistance preview & interactive workflow
-│       │   ├── features.tsx         # 6-card feature grid with development badge
-│       │   ├── final-cta.tsx        # Pre-footer conversion section
-│       │   ├── hero.tsx             # Main hero headline, CTAs, and value tags
-│       │   ├── how-it-works.tsx     # 3-step guide with claymorphic detail
-│       │   ├── intro-loader.tsx     # Session-aware branded preloader
-│       │   ├── product-preview.tsx  # Glass-framed interactive workspace preview
-│       │   ├── site-footer.tsx      # Footer with accessible draft policy modals
-│       │   ├── site-header.tsx      # Floating frosted navbar & mobile drawer
-│       │   └── space-background.tsx # Resilient video/poster space canvas
-│       └── ui/
-│           └── icons.tsx            # Bespoke SVG icons and PulsePoint signature mark
-├── AGENTS.md                   # Environment rules
-├── eslint.config.mjs           # ESLint configuration
-├── next.config.ts              # Next.js configuration
-├── package.json                # Dependencies and project scripts
-├── tsconfig.json               # TypeScript path aliases (@/*) and settings
-└── PulsePoint_Joint_Project_Roadmap.pdf # Project roadmap specification
+│   │   ├── api/
+│   │   │   ├── admin/hackathons/     # Curator-only admin endpoints
+│   │   │   ├── ai/assistant/route.ts # Phase 7A+7B-1 endpoint
+│   │   │   ├── hackathons/           # Public catalog + sync + saved
+│   │   │   ├── matching/             # Suggest + feedback
+│   │   │   ├── profile/              # Profile CRUD + avatar upload
+│   │   │   ├── teams/                # Team lifecycle + tasks + logo
+│   │   │   └── runtime-check/        # Build-time env validation
+│   │   ├── assistant/page.tsx        # Standalone AI chat page
+│   │   ├── hackathons/               # Catalog, detail, suggest, manage
+│   │   ├── profile/                  # Setup, view, edit
+│   │   ├── sign-in/page.tsx          # Firebase OAuth
+│   │   ├── sign-up/page.tsx          # Firebase OAuth
+│   │   ├── teams/                    # Directory, new, detail, mine
+│   │   ├── globals.css               # Design tokens, glassmorphism
+│   │   ├── layout.tsx                # Root layout + metadata
+│   │   └── page.tsx                  # Landing page assembly
+│   ├── components/
+│   │   ├── assistant/                # Widget + chat UI
+│   │   ├── auth/                     # Forms, initializer, brand panel
+│   │   ├── hackathons/               # Cards, filters, hero, squad drawer
+│   │   ├── landing/                  # Hero, features, preview, footer, etc.
+│   │   ├── profile/                  # Form, view, sidebar, toast
+│   │   ├── teams/                    # Cards, details, form, task board
+│   │   └── ui/                       # Icons, theme provider, toggle
+│   └── lib/
+│       ├── aggregator/               # Hackathon source adapters + policy
+│       ├── ai/                       # Groq client, context, prompt, rate-limit
+│       ├── firebase*.ts              # Client + Admin SDK init
+│       ├── supabase-admin.ts         # Server-only Supabase client
+│       ├── team-*.ts                 # Server/client team logic + validation
+│       ├── matching/                 # Scoring + features + types
+│       ├── hackathon-*.ts            # DB, curator, status, validation
+│       ├── profile.ts                # Profile helpers
+│       └── task-*.ts                 # Task server + validation
+├── supabase/migrations/              # 6 SQL migrations (profiles → match_feedback)
+├── tests/                            # 189 unit/integration tests (vitest)
+└── vercel_production.env             # Production env template (gitignored)
 ```
 
 ---
 
-## Asset Attribution & Pre-Publication Verification
+## Getting Started
 
-- **Hero Video**: `public/videos/hero-space.mp4`
-  - Source: `https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/4b73c700-3112-4c07-bd48-0af2893dff7c.mp4`
-- **Hero Poster**: `public/images/hero-poster.png`
-  - Source: `https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/0bf7409c-9fa2-4bef-a49d-34903dcc91ad.png`
+### Prerequisites
 
-> **Notice**: These assets were supplied as reference media for prototype development. Asset-rights verification and licensing certification must be formally completed before deploying to public production environments.
+- **Node.js**: v20 or v24 (tested on v24.21.0)
+- **npm**: v10+
+- **Firebase Project** with Authentication enabled (Google + GitHub providers)
+- **Supabase Project** with PostgreSQL and Storage
+
+### Installation
+
+```bash
+git clone https://github.com/CoderxRaghav/PulsePoint.git
+cd PulsePoint
+npm install
+```
+
+### Environment Setup
+
+```bash
+cp .env.example .env.local
+```
+
+Edit `.env.local` with your project credentials. **Never commit `.env.local` or `vercel_production.env`.**
+
+Required variables:
+- `NEXT_PUBLIC_FIREBASE_*` — Firebase web config
+- `FIREBASE_ADMIN_*` — Service account for token verification
+- `SUPABASE_URL`, `SUPABASE_SECRET_KEY` — Supabase service role
+- `GROQ_API_KEY` — Optional; AI assistant remains off without it
+- `AI_ASSISTANT_ENABLED` — Set `"true"` to enable (default: `"false"`)
+- `HACKATHON_CURATOR_UIDS` — Optional; comma-separated Firebase UIDs for admin access
+
+### Database Migrations
+
+Apply migrations **in order** via Supabase SQL Editor:
+
+```sql
+-- 1. Profiles
+\i supabase/migrations/20261102000000_create_profiles.sql
+
+-- 2. Hackathons aggregator
+\i supabase/migrations/20261107000000_create_hackathons_aggregator.sql
+\i supabase/migrations/20261107190000_harden_hackathons_sync.sql
+
+-- 3. Team formation (creates team-logos bucket + RPC functions)
+\i supabase/migrations/20261112000000_create_team_formation.sql
+
+-- 4. Match feedback
+\i supabase/migrations/20261115000000_create_match_feedback.sql
+
+-- 5. Team tasks
+\i supabase/migrations/20261116000000_create_team_tasks.sql
+
+-- 6. Phase 5 opportunities (curated hackathons schema)
+\i supabase/migrations/20261117000000_phase5_opportunities.sql
+```
+
+Create Storage buckets:
+- `profile-photos` (public, 5 MB, JPEG/PNG/WebP/GIF)
+- `team-logos` (created by team formation migration)
+
+### Development
+
+```bash
+npm run dev
+# Open http://localhost:3000
+```
+
+### Testing
+
+```bash
+# Unit + integration tests (189 tests)
+npm test
+
+# TypeScript type checking
+npx tsc --noEmit
+
+# Linting
+npm run lint
+
+# E2E (requires production server on port 3100 + local env)
+npm run test:e2e
+```
+
+### Production Build
+
+```bash
+npm run build
+npm run start
+```
 
 ---
 
-## How to Customize
+## Environment Configuration
 
-### 1. Changing Design Colors
-All color tokens and glassmorphism properties are declared in [`src/app/globals.css`](file:///c:/Users/tiwar/Desktop/PROJECTS/PulsePoint/src/app/globals.css):
-- Brand crimson accent: Edit `--crimson: #e11d48;` and `--crimson-hover: #f43f5e;`.
-- Glow intensities: Edit `.btn-primary-glow` and `.btn-ai-glow`.
-- Glass transparency: Adjust background opacity values in `.glass-panel` and `.glass-nav`.
+> **Security**: All secrets live in `.env.local` (gitignored) or deployment secrets. `.env.example` contains **placeholder values only**. Never commit real credentials.
 
-### 2. Customizing Copy & Content
-- **Hero headline & copy**: Edit [`src/components/landing/hero.tsx`](file:///c:/Users/tiwar/Desktop/PROJECTS/PulsePoint/src/components/landing/hero.tsx).
-- **Workspace demo team and open roles**: Edit [`src/components/landing/product-preview.tsx`](file:///c:/Users/tiwar/Desktop/PROJECTS/PulsePoint/src/components/landing/product-preview.tsx).
-- **Features & development labels**: Edit [`src/components/landing/features.tsx`](file:///c:/Users/tiwar/Desktop/PROJECTS/PulsePoint/src/components/landing/features.tsx).
-- **AI capabilities & workflow steps**: Edit [`src/components/landing/ai-preview.tsx`](file:///c:/Users/tiwar/Desktop/PROJECTS/PulsePoint/src/components/landing/ai-preview.tsx).
+| File | Status | Purpose |
+|------|--------|---------|
+| `.env.example` | ✅ Tracked | Safe template with placeholders |
+| `.env.local` | 🔒 Gitignored | Local development secrets |
+| `vercel_production.env` | 🔒 Gitignored | Production deployment template |
+| `.env`, `.env.*` | 🔒 Gitignored | All variants protected by `.gitignore` |
 
-### 3. Adjusting Intro Preloader Timing
-Open [`src/components/landing/intro-loader.tsx`](file:///c:/Users/tiwar/Desktop/PROJECTS/PulsePoint/src/components/landing/intro-loader.tsx):
-- `fadeTimer`: Currently set to `1100ms` (~1.1s). Adjust for shorter or longer display.
-- `finishTimer`: Currently set to `1600ms` (~1.6s) to ensure the preloader is always removed before 1.8s.
-- Clear tab session cache for testing: Run `sessionStorage.removeItem("pulsepoint_intro_seen_v1")` in browser DevTools.
+**`.gitignore` protection verified:**
+```gitignore
+.env*.local
+.env
+.env.production
+.env.development
+!.env.example
+```
+
+No secret-bearing environment file is tracked by Git. `vercel_production.env` exists locally but is untracked.
 
 ---
 
-## Roadmap Scope & Limitations
+## Testing and Quality
 
-This milestone focuses strictly on the public presentation, accessibility, visual design, and navigation foundation:
-- Backend databases (PostgreSQL/Supabase) are **not** connected yet.
-- User accounts and authentication endpoints are **not** live.
-- AI suggestions shown in the preview are curated demonstration content; actual model inference pipelines belong to Milestone 2.
-- No third-party tracking, cookies, or monetization features are included.
+| Command | Description |
+|---------|-------------|
+| `npm test` | 189 unit/integration tests (Vitest + React Testing Library) |
+| `npm run lint` | ESLint (Next.js config) |
+| `npx tsc --noEmit` | TypeScript strict type checking |
+| `npm run build` | Production compilation + type generation |
+| `npm run test:e2e` | Live regression suite (synthetic users, tagged records, ownership-verified cleanup) |
+
+**Test Coverage Areas:**
+- AI Assistant: auth gates, Groq error mapping, context scoping, rate limiting
+- Context Assembly: profile, teams, projects, tasks, saved hackathons (failure degradation)
+- Hackathons: API, curator policy, deduplication, status transitions
+- Matching: scoring algorithm, task validation
+- Assistant Widget: panel states, chat flow, error handling, sending locks
+- Assistant History: trimming, persistence
+
+**CI Pipeline** (`.github/workflows/ci.yml`):
+1. `npm ci` (locked install)
+2. `npm run lint`
+3. `npx tsc --noEmit`
+4. `npm test`
+5. `npm run build` (with placeholder Firebase config)
+
+---
+
+## Roadmap
+
+### Implemented (Verified)
+- ✅ Landing experience, authentication, student profiles
+- ✅ Team formation, discovery, join-request workflow
+- ✅ Team collaboration (Kanban tasks, role assignment)
+- ✅ Hackathon curation pipeline (manual, verified)
+- ✅ AI Assistant Phase 7A + 7B-1 (disabled by default)
+
+### Proposed / Under Review (Not Implemented)
+| Phase | Scope | Gate |
+|-------|-------|------|
+| 7B | Richer permission-aware retrieval (broader schemas, citations) | Founder approval + written scope |
+| 7C | Project mentoring grounded in caller's projects/teams/goals | Founder approval + evaluation plan |
+| 7D | Real-time external info via individually approved providers | Per-provider written approval in ledger |
+| 7E | Conversation persistence (chat history) | Migration + retention policy + privacy review |
+| 7F | Write-capable actions (e.g., "create a task") | Explicit per-action confirmation + audit logging |
+
+**Reference**: `docs/ai/assistant.md`, `docs/progress-audit.md`, `PulsePoint_Joint_Project_Roadmap.pdf`
+
+---
+
+## Contributing and License
+
+### License
+This repository does **not** currently include an open-source license. All rights reserved.
+
+### Contributing
+This is a private project with a defined roadmap and approval gates. External contributions are not accepted at this time.
+
+If you are a designated contributor:
+1. Follow `AGENTS.md` architecture invariants
+2. Run `npm run lint && npx tsc --noEmit && npm test && npm run build` before submitting
+3. Never commit environment files or secrets
+4. Document approval requirements for any new external provider or data source
+
+---
+
+<p align="center">
+  <sub>Built with Next.js 16, React 19, Firebase, Supabase, and Groq.</sub>
+</p>
