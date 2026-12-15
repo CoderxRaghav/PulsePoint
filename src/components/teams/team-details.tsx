@@ -3,12 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import type { User } from "firebase/auth";
 import { TeamHeader } from "@/components/teams/team-header";
 import { TeamForm, type TeamFormPayload } from "@/components/teams/team-form";
 import { SuggestedTeammates } from "@/components/teams/suggested-teammates";
-import { TaskBoard } from "@/components/teams/task-board";
+import { TeamWorkspace } from "@/components/teams/team-workspace";
 import { subscribeToAuthChanges } from "@/lib/firebase";
 import { teamRequest } from "@/lib/team-client";
 import type { TeamDetails as TeamDetailsData, TeamRequest } from "@/lib/team-types";
@@ -24,7 +24,7 @@ interface MineResult {
 
 const panelClass = "rounded-2xl border border-charcoal-700 bg-charcoal-900 p-5 sm:p-7";
 
-export function TeamDetails({ teamId, created = false }: { teamId: string; created?: boolean }) {
+export function TeamDetails({ teamId, created = false, initialChat = false }: { teamId: string; created?: boolean; initialChat?: boolean }) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -57,24 +57,36 @@ export function TeamDetails({ teamId, created = false }: { teamId: string; creat
       : "";
   const visibleRequests = isLeader && requestsTeamId === team?.id ? requests : [];
 
+  const activeUser = useRef<User | null>(null);
+  const teamRequestId = useRef(Symbol());
   const loadTeam = useCallback(async () => {
+    if (user !== activeUser.current) return;
+    const requestId = Symbol();
+    teamRequestId.current = requestId;
     try {
       const result = await teamRequest<TeamDetailResult>(user, `/api/teams/${teamId}`);
+      if (teamRequestId.current !== requestId) return;
       setTeam(result.team);
       setError("");
     } catch (loadError) {
+      if (teamRequestId.current !== requestId) return;
       setError(loadError instanceof Error ? loadError.message : "Could not load this team.");
     } finally {
-      setLoading(false);
+      if (teamRequestId.current === requestId) setLoading(false);
     }
   }, [teamId, user]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadTeam(); }, 0);
-    return () => window.clearTimeout(timer);
-  }, [loadTeam]);
+    return () => { window.clearTimeout(timer); teamRequestId.current = Symbol(); };
+  }, [loadTeam, authReady]);
 
   useEffect(() => subscribeToAuthChanges((active) => {
+    activeUser.current = active;
+    teamRequestId.current = Symbol();
+    setMembership(null);
+    setTeam(null);
+    setLoading(true);
     setUser(active);
     setAuthReady(true);
   }), []);
@@ -265,6 +277,10 @@ export function TeamDetails({ teamId, created = false }: { teamId: string; creat
     event.target.value = "";
   };
 
+  const workspace = (overview: ReactNode) => user && team && isMember
+    ? <TeamWorkspace key={user.uid + team.id} user={user} team={team} isLeader={isLeader} onRoster={loadTeam} initialChat={initialChat}>{overview}</TeamWorkspace>
+    : overview;
+
   return (
     <div className="min-h-screen bg-space-black text-warm-white">
       <TeamHeader />
@@ -349,6 +365,7 @@ export function TeamDetails({ teamId, created = false }: { teamId: string; creat
 
             {actionError && <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/5 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">{actionError}</p>}
 
+            {workspace(<>
             {isLeader && (
               <section className={panelClass}>
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -429,10 +446,6 @@ export function TeamDetails({ teamId, created = false }: { teamId: string; creat
                   )}
                   {isMember && !isLeader && <button type="button" disabled={busy} onClick={() => void manageMember(user!.uid)} className="mt-5 rounded-lg border border-charcoal-700 px-3 py-2 text-sm font-semibold text-warm-white-muted hover:border-rose-500/30 hover:text-rose-600">Leave team</button>}
                 </section>
-
-                {isMember && (
-                  <TaskBoard user={user!} teamId={team.id} members={team.members} isLeader={isLeader} canEdit={!team.archived_at} />
-                )}
               </div>
 
               <aside className="space-y-6">
@@ -480,6 +493,7 @@ export function TeamDetails({ teamId, created = false }: { teamId: string; creat
                 )}
               </aside>
             </div>
+            </>)}
           </div>
         )}
         {!authReady && !loading && <p className="sr-only" role="status">Checking your sign-in status.</p>}

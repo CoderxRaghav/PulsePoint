@@ -24,3 +24,12 @@ export async function verifyFirebaseIdToken(idToken: string) {
   if (!uid) throw new Error("Invalid Firebase identity.");
   return uid;
 }
+
+export async function ensureWorkspaceRole(uid: string) {
+  const admin = getAuth(getFirebaseAdminApp());
+  const { customClaims = {} } = await admin.getUser(uid);
+  if (customClaims.role === "authenticated") return true;
+  if (customClaims.role !== undefined) return false;
+  await admin.setCustomUserClaims(uid, { ...customClaims, role: "authenticated" });
+  return true;
+}

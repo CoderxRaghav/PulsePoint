@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import { TeamHeader } from "@/components/teams/team-header";
 import { TeamCard } from "@/components/teams/team-card";
+import { useWorkspaceLive } from "./use-workspace-live";
+import type { InboxRow, RealtimeConfig } from "@/lib/workspace";
 import { subscribeToAuthChanges } from "@/lib/firebase";
 import { teamRequest } from "@/lib/team-client";
 import type { TeamSummary, TeamRequest } from "@/lib/team-types";
@@ -27,8 +29,32 @@ export function MyTeams() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [inbox,setInbox] = useState<{uid:string; rooms:InboxRow[]; realtime:RealtimeConfig | null} | null>(null);
+  const [inboxError,setInboxError] = useState(false);
+  const requestId = useRef(Symbol());
+  const refreshInbox = useCallback(async () => {
+    if (!user) return;
+    const id=Symbol();
+    requestId.current=id;
+    try {
+      const result = await teamRequest<{rooms:InboxRow[]; realtime:RealtimeConfig | null}>(user,"/api/teams/inbox");
+      if (id===requestId.current) { setInbox({uid:user.uid,...result});setInboxError(false); }
+    } catch {
+      if (id===requestId.current) {setInbox(null);setInboxError(true);}
+    }
+  },[user]);
+  useEffect(()=>{
+    const timer=setTimeout(refreshInbox,0);
+    return ()=>{clearTimeout(timer);requestId.current=Symbol();};
+  },[refreshInbox]);
+  const ownInbox = inbox?.uid === user?.uid ? inbox : null;
+  useWorkspaceLive(user,ownInbox?.realtime ?? null,ownInbox?.rooms.flatMap(r=>r.topic ? [r.topic] : []) ?? [],null,
+    event => { if(event!=="tasks") void refreshInbox(); });
+
   useEffect(() => subscribeToAuthChanges((active) => {
     setUser(active);
+    setTeams([]);
+    setRequests([]);
     setLoading(true);
     if (!active) router.replace(`/sign-in?next=${encodeURIComponent("/teams/mine")}`);
   }), [router]);
@@ -88,12 +114,16 @@ export function MyTeams() {
                 <h2 id="membership-heading" className="team-heading text-2xl font-bold">Teams you created or joined</h2>
                 <p className="mt-1 text-sm text-warm-white-muted">Team leaders can edit projects, review requests, and manage members.</p>
               </div>
+              {inboxError && <p className="mb-2 text-sm text-warm-white-muted">Unread counts are unavailable. <button className="underline" onClick={refreshInbox}>Retry</button></p>}
               {teams.length ? (
                 <div className="grid gap-4 lg:grid-cols-2">
                   {teams.map((team) => (
                     <div key={team.id} className="space-y-2">
                       <TeamCard team={team} user={user} isMember />
                       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-warm-white-muted">
+                        {!team.archived_at && ownInbox?.rooms.some(r=>r.team_id===team.id) && <Link className="rounded-full bg-crimson/10 px-3 py-1.5 font-semibold text-crimson" href={`/teams/${team.id}?view=chat`}>
+                          {ownInbox.rooms.find(r=>r.team_id===team.id)?.unread} unread messages
+                        </Link>}
                         <span>{team.is_leader ? "You’re the team lead" : `Your role: ${team.member_role}`}</span>
                         {team.is_leader && team.pending_requests > 0 && (
                           <Link href={`/teams/${team.id}`} className="rounded-full bg-amber-500/10 px-3 py-1.5 font-semibold text-amber-700 hover:bg-amber-500/15 dark:text-amber-300">

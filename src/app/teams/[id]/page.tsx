@@ -3,7 +3,7 @@ import { TeamDetails } from "@/components/teams/team-details";
 
 interface TeamPageProps {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ created?: string }>;
+  searchParams: Promise<{ created?: string; view?: string }>;
 }
 
 export default function TeamPage(props: TeamPageProps) {
@@ -19,5 +19,5 @@ async function TeamPageContent({
   searchParams,
 }: TeamPageProps) {
   const [{ id }, search] = await Promise.all([params, searchParams]);
-  return <TeamDetails teamId={id} created={search.created === "1"} />;
+  return <TeamDetails key={id} teamId={id} created={search.created === "1"} initialChat={search.view === "chat"} />;
 }

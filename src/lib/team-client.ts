@@ -4,16 +4,22 @@ import type { User } from "firebase/auth";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
+export class TeamRequestError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 export async function teamRequest<T>(
   user: User | null,
   path: string,
   method = "GET",
   body?: unknown,
+  version?: string,
 ): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const headers: Record<string, string> = {};
+    if (version) headers["If-Unmodified-Since-Version"] = version;
     if (user) headers.Authorization = `Bearer ${await user.getIdToken()}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const response = await fetch(path, {
@@ -24,7 +30,7 @@ export async function teamRequest<T>(
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
     const result = await response.json() as T & { error?: string };
-    if (!response.ok) throw new Error(result.error || "The team service could not complete this request.");
+    if (!response.ok) throw new TeamRequestError(result.error || "The team service could not complete this request.", response.status);
     return result;
   } catch (error) {
     if (controller.signal.aborted) {

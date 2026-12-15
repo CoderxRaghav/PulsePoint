@@ -1,5 +1,7 @@
 # Team Formation
 
+For private chat, the task board, activity, unread markers and the Firebase/Realtime setup, see the [Team Workspace v2 runbook](team-workspace.md).
+
 PulsePoint team data is stored in Supabase PostgreSQL. Firebase Authentication remains the identity provider; API requests carry a Firebase ID token, which the Next.js Route Handlers verify with Firebase Admin before using the server-only Supabase secret key.
 
 ## Database setup
