@@ -10,6 +10,31 @@ import type { RealtimeConfig } from "@/lib/workspace";
 type Connection = "Manual updates" | "Connecting" | "Live" | "Reconnecting" | "Offline";
 export type WorkspaceChange = "messages" | "reads" | "tasks" | "roster" | "sync";
 const events: WorkspaceChange[] = ["messages", "reads", "tasks", "roster"];
+export const MAX_WORKSPACE_REALTIME_RETRIES = 5;
+
+export function workspaceRealtimeRetryDelay(failureCount: number): number | null {
+  if (!Number.isInteger(failureCount) || failureCount < 0 || failureCount >= MAX_WORKSPACE_REALTIME_RETRIES)
+    return null;
+  return Math.min(30_000, 2_000 * 2 ** failureCount);
+}
+
+export function sanitizeWorkspaceRealtimeError(error: unknown): string {
+  const value = typeof error === "object" && error !== null ? error as Record<string, unknown> : {};
+  const code = typeof value.code === "string" ? value.code : typeof value.status === "string" ? value.status : "";
+  const reason = typeof value.reason === "string" ? value.reason : typeof value.message === "string" ? value.message : "";
+  const safeCode = /^[A-Za-z0-9_.:-]{1,48}$/.test(code) ? code : "";
+  const safeReason = reason
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "[redacted-token]")
+    .replace(/\b(?:sb_(?:publishable|secret)_[A-Za-z0-9_-]+|AIza[A-Za-z0-9_-]{30,})\b/g, "[redacted-key]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, "[redacted-id]")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 160);
+  return [safeCode && `code=${safeCode}`, safeReason && `reason=${safeReason}`].filter(Boolean).join(" ") || "reason=unspecified";
+}
 
 export function useWorkspaceLive(
   user: User | null,
@@ -59,13 +84,14 @@ export function useWorkspaceLive(
     let client: SupabaseClient | undefined;
     function reconnect() {
       if (!active || generationRef.current !== generation || retryTimer) return;
-      setConnection(navigator.onLine ? "Reconnecting" : "Offline");
+      const delay = workspaceRealtimeRetryDelay(failures.current++);
+      setConnection(!navigator.onLine ? "Offline" : delay === null ? "Manual updates" : "Reconnecting");
       setPresence({});
       room.current = null;
-      retryTimer = setTimeout(
-        () => retry((n) => n + 1),
-        Math.min(60000, 2000 * 2 ** Math.min(failures.current++, 5)),
-      );
+      const retiring = client;
+      client = undefined;
+      void retiring?.removeAllChannels();
+      if (delay !== null && navigator.onLine) retryTimer = setTimeout(() => retry((n) => n + 1), delay);
     }
     function retireForRoster() {
       if (generationRef.current !== generation) return;
@@ -138,7 +164,7 @@ export function useWorkspaceLive(
             }
             setPresence(people);
           });
-        channel.subscribe((status) => {
+        channel.subscribe((status, error) => {
           if (!active || generationRef.current !== generation) return;
           if (status === "SUBSCRIBED") {
             joined.add(topic);
@@ -159,9 +185,10 @@ export function useWorkspaceLive(
               setConnection("Live");
               changed("sync");
             }
-          } else {
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
             joined.delete(topic);
-            changed("roster");
+            console.warn("[Workspace Realtime] channel subscription failed", sanitizeWorkspaceRealtimeError(error));
+            reconnect();
           }
         });
       }

@@ -2,7 +2,12 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { User } from "firebase/auth";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useWorkspaceLive } from "@/components/teams/use-workspace-live";
+import {
+  MAX_WORKSPACE_REALTIME_RETRIES,
+  sanitizeWorkspaceRealtimeError,
+  useWorkspaceLive,
+  workspaceRealtimeRetryDelay,
+} from "@/components/teams/use-workspace-live";
 
 const { createClient, auth, listen, request } = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -38,13 +43,13 @@ it("opens no socket when live transport is disabled", async () => {
 });
 it("reconciles after joining, merges tabs, throttles typing and retires the previous room", async () => {
   const handlers = new Map<string, () => void>();
-  let subscribed: (status: string) => void = () => {};
+  let subscribed: (status: string, error?: unknown) => void = () => {};
   const channel = {
     on: vi.fn((type: string, filter: { event: string }, fn: () => void) => {
       handlers.set(type + filter.event, fn);
       return channel;
     }),
-    subscribe: vi.fn((fn: (status: string) => void) => {
+    subscribe: vi.fn((fn: (status: string, error?: unknown) => void) => {
       subscribed = fn;
     }),
     presenceState: vi.fn(),
@@ -86,7 +91,19 @@ it("reconciles after joining, merges tabs, throttles typing and retires the prev
   expect(channel.track).toHaveBeenCalledTimes(3);
   act(() => handlers.get("broadcastmessages")!());
   await waitFor(() => expect(change).toHaveBeenCalledWith("messages"));
-  act(() => subscribed("CHANNEL_ERROR"));
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  act(() => subscribed("CHANNEL_ERROR", {
+    code: "CHANNEL_AUTH_FAILED",
+    message: "Denied Bearer do-not-log eyJabcdefgh.eyJabcdefgh.eyJabcdefgh alice@example.com sb_secret_do-not-log",
+  }));
+  expect(result.current.connection).toBe("Reconnecting");
+  expect(createClient).toHaveBeenCalledTimes(1);
+  const diagnostic = warning.mock.calls[0]?.[1];
+  expect(diagnostic).toContain("code=CHANNEL_AUTH_FAILED");
+  expect(String(diagnostic)).not.toContain("do-not-log");
+  expect(String(diagnostic)).not.toContain("alice@example.com");
+  warning.mockRestore();
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 2100)));
   await waitFor(() => expect(client.channel).toHaveBeenCalledTimes(2));
   act(() => subscribed("SUBSCRIBED"));
   await waitFor(() => expect(result.current.connection).toBe("Live"));
@@ -108,6 +125,20 @@ it("reconciles after joining, merges tabs, throttles typing and retires the prev
   expect(stop).toHaveBeenCalledTimes(3);
   unmount();
   expect(client.removeAllChannels).toHaveBeenCalledTimes(4);
+});
+
+it("sanitizes Realtime errors and bounds exponential reconnect backoff", () => {
+  expect(workspaceRealtimeRetryDelay(0)).toBe(2000);
+  expect(workspaceRealtimeRetryDelay(1)).toBe(4000);
+  expect(workspaceRealtimeRetryDelay(4)).toBe(30000);
+  expect(workspaceRealtimeRetryDelay(MAX_WORKSPACE_REALTIME_RETRIES)).toBeNull();
+  expect(workspaceRealtimeRetryDelay(-1)).toBeNull();
+  const diagnostic = sanitizeWorkspaceRealtimeError({
+    code: "CHANNEL_ERROR",
+    reason: "auth Bearer secret-value eyJabcdefgh.eyJabcdefgh.eyJabcdefgh alice@example.com AIza123456789012345678901234567890 sb_secret_private",
+  });
+  expect(diagnostic).toContain("code=CHANNEL_ERROR");
+  expect(diagnostic).not.toMatch(/secret-value|eyJabcdefgh|alice@example.com|AIza|sb_secret/);
 });
 
 it("keeps durable live updates available while Presence and typing are disabled", async () => {
