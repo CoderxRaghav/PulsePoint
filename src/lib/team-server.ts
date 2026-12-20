@@ -12,13 +12,13 @@ export function teamJson(body: unknown, status = 200) {
   });
 }
 
-export async function authenticatedTeamUid(request: Request): Promise<string | null> {
+export async function authenticatedTeamUid(request: Request, checkRevoked = true): Promise<string | null> {
   const authorization = request.headers.get("authorization");
   const match = authorization?.match(/^Bearer\s+(.+)$/i);
   if (!match?.[1]) return null;
 
   try {
-    return await verifyFirebaseIdToken(match[1]);
+    return await verifyFirebaseIdToken(match[1], checkRevoked);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (/Firebase Admin is not configured|service account|credential|private key|PEM|parse/i.test(message)) {

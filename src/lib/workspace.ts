@@ -18,6 +18,7 @@ export interface RosterMember extends WorkspacePerson {
 export interface RealtimeConfig {
   url: string;
   key: string;
+  presence: boolean;
 }
 export interface WorkspaceState {
   realtime: RealtimeConfig | null;

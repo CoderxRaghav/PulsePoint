@@ -191,7 +191,7 @@ export function TeamWorkspace({
     }
     if (kind === "messages" || kind === "sync") bumpMessages((n) => n + 1);
   }
-  const { presence, connection, typing } = useWorkspaceLive(
+  const { presence, presenceEnabled, connection, typing } = useWorkspaceLive(
     user,
     state?.realtime ?? null,
     state?.topic && !archived ? [state.topic] : [],
@@ -292,6 +292,7 @@ export function TeamWorkspace({
                   reading={section === "Chat"}
                   offline={connection === "Offline"}
                   live={connection === "Live"}
+                  presenceEnabled={presenceEnabled}
                   presence={presence}
                   typing={typing}
                   onRead={reload}

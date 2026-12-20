@@ -15,6 +15,7 @@ const props = {
   reading: true,
   revision: 0,
   presence: {},
+  presenceEnabled: false,
   live: false,
   typing: vi.fn(),
   onRead: vi.fn(),

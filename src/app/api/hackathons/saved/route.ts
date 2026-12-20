@@ -8,18 +8,23 @@ function getBearerToken(req: NextRequest): string | null {
   return authHeader.slice("Bearer ".length).trim();
 }
 
+async function authenticatedUid(req: NextRequest) {
+  const token = getBearerToken(req);
+  if (!token) return null;
+  try { return await verifyFirebaseIdToken(token); } catch { return null; }
+}
+
 /**
  * GET /api/hackathons/saved
  * Returns array of saved hackathon IDs for the authenticated user.
  */
 export async function GET(req: NextRequest) {
-  const token = getBearerToken(req);
-  if (!token) {
+  const uid = await authenticatedUid(req);
+  if (!uid) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
-    const uid = await verifyFirebaseIdToken(token);
     const supabase = getSupabaseAdminClient();
 
     const { data, error } = await supabase
@@ -33,9 +38,8 @@ export async function GET(req: NextRequest) {
 
     const savedIds = (data || []).map((row) => row.hackathon_id);
     return NextResponse.json({ savedIds });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: msg }, { status: 401 });
+  } catch {
+    return NextResponse.json({ error: "Bookmarks are temporarily unavailable." }, { status: 503 });
   }
 }
 
@@ -44,13 +48,12 @@ export async function GET(req: NextRequest) {
  * Saves/bookmarks a hackathon for the authenticated user.
  */
 export async function POST(req: NextRequest) {
-  const token = getBearerToken(req);
-  if (!token) {
+  const uid = await authenticatedUid(req);
+  if (!uid) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
-    const uid = await verifyFirebaseIdToken(token);
     const body = await req.json().catch(() => ({}));
     const { hackathonId } = body;
 
@@ -63,7 +66,7 @@ export async function POST(req: NextRequest) {
       .from("saved_hackathons")
       .upsert(
         { user_id: uid, hackathon_id: hackathonId },
-        { onConflict: "user_id,hackathon_id" }
+        { onConflict: "user_id,hackathon_id", ignoreDuplicates: true }
       );
 
     if (error) {
@@ -71,9 +74,8 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, saved: true, hackathonId });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: msg }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Bookmarks are temporarily unavailable." }, { status: 503 });
   }
 }
 
@@ -82,13 +84,12 @@ export async function POST(req: NextRequest) {
  * Removes a bookmark for the authenticated user.
  */
 export async function DELETE(req: NextRequest) {
-  const token = getBearerToken(req);
-  if (!token) {
+  const uid = await authenticatedUid(req);
+  if (!uid) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
-    const uid = await verifyFirebaseIdToken(token);
     const body = await req.json().catch(() => ({}));
     const { hackathonId } = body;
 
@@ -107,8 +108,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, removed: true, hackathonId });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: msg }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Bookmarks are temporarily unavailable." }, { status: 503 });
   }
 }

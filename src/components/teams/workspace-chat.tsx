@@ -33,6 +33,7 @@ interface ChatProps {
   offline: boolean;
   reading: boolean;
   presence: Record<string, number>;
+  presenceEnabled: boolean;
   live: boolean;
   typing: (active: boolean) => void;
   onRead: () => void;
@@ -55,6 +56,7 @@ export function WorkspaceChat({
   offline,
   reading,
   presence,
+  presenceEnabled,
   live,
   typing,
   onRead,
@@ -164,7 +166,7 @@ export function WorkspaceChat({
   }, [user, path, latestId, reading, history, atBottom, visible, offline, onRead, readRetry, onDenied]);
 
   // Expire remote typing even when a tab closes before publishing its idle state.
-  const online = state.roster.filter((person) => Object.hasOwn(presence, person.id));
+  const online = presenceEnabled ? state.roster.filter((person) => Object.hasOwn(presence, person.id)) : [];
   const writers = online.filter((person) => person.id !== state.self && presence[person.id] > now);
   const expiry = Math.min(...writers.map((person) => presence[person.id]));
   useEffect(() => {
@@ -367,8 +369,7 @@ export function WorkspaceChat({
         className="border-t border-charcoal-700 pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5"
       >
         <h3 className="font-semibold">{live ? online.length + " online" : "Online teammates"}</h3>
-        {!live && <p className="mt-2 text-sm text-warm-white-muted">Presence is unavailable.</p>}
-        {live && (
+        {live && presenceEnabled ? (
           <ul className="mt-3 space-y-3">
             {online.map((person) => (
               <li className="flex items-center gap-2 text-sm" key={person.id}>
@@ -378,6 +379,8 @@ export function WorkspaceChat({
               </li>
             ))}
           </ul>
+        ) : (
+          <p className="mt-2 text-sm text-warm-white-muted">Presence is unavailable.</p>
         )}
       </aside>
     </div>

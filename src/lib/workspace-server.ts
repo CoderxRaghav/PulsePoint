@@ -6,7 +6,7 @@ import { uuidPattern } from "@/lib/workspace";
 
 export async function withWorkspaceUser(request: Request, run: (actor: string) => Promise<Response>) {
   try {
-    const actor = await authenticatedTeamUid(request);
+    const actor = await authenticatedTeamUid(request, true);
     if (!actor) return teamJson({ error: "Sign in to open your workspace." }, 401);
     return await run(actor);
   } catch (err) {
@@ -67,5 +67,5 @@ export function realtimeConfig() {
     process.env.FIREBASE_ADMIN_PROJECT_ID !== process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
   )
     return null;
-  return { url, key };
+  return { url, key, presence: process.env.WORKSPACE_PRESENCE_ENABLED === "true" };
 }

@@ -42,10 +42,19 @@ export async function GET(request: NextRequest) {
     const leaderUids = Array.from(new Set(rows.map((row) => row.leader_uid).filter(
       (leaderUid): leaderUid is string => typeof leaderUid === "string",
     )));
-    const { data: profiles, error: profilesError } = leaderUids.length
-      ? await supabase.from("profiles").select("uid,profile").in("uid", leaderUids)
-      : { data: [], error: null };
+    const leaderTeamIds = rows.filter((row) => row.leader_uid === uid).map((row) => String(row.id));
+    // Both reads depend only on the authorized team rows; start them together
+    // to avoid another serial PostgREST round trip for team leaders.
+    const [{ data: profiles, error: profilesError }, { data: pendingRequests, error: pendingError }] = await Promise.all([
+      leaderUids.length
+        ? supabase.from("profiles").select("uid,profile").in("uid", leaderUids)
+        : Promise.resolve({ data: [], error: null }),
+      leaderTeamIds.length
+        ? supabase.from("team_join_requests").select("team_id").in("team_id", leaderTeamIds).eq("status", "pending")
+        : Promise.resolve({ data: [], error: null }),
+    ]);
     if (profilesError) throw profilesError;
+    if (pendingError) throw pendingError;
     const profileByUid = new Map((profiles || []).map((profile) => [profile.uid, profile.profile]));
 
     const membershipByTeam = new Map((memberships || []).map((membership) => [membership.team_id, membership]));
@@ -73,13 +82,7 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    const leaderTeamIds = teams.filter((team) => team.is_leader).map((team) => team.id);
     if (leaderTeamIds.length) {
-      const { data: pendingRequests, error: pendingError } = await supabase.from("team_join_requests")
-        .select("team_id")
-        .in("team_id", leaderTeamIds)
-        .eq("status", "pending");
-      if (pendingError) throw pendingError;
       const pendingCount = new Map<string, number>();
       for (const item of pendingRequests || []) {
         pendingCount.set(item.team_id, (pendingCount.get(item.team_id) || 0) + 1);

@@ -16,7 +16,7 @@ vi.mock("firebase/auth", () => ({ onIdTokenChanged: listen }));
 vi.mock("@/lib/team-client", () => ({ teamRequest: request }));
 
 const user = { uid: "fixture", getIdTokenResult: vi.fn(), getIdToken: vi.fn() } as unknown as User;
-const config = { url: "https://fixture.supabase.co", key: "sb_publishable_fixture" };
+const config = { url: "https://fixture.supabase.co", key: "sb_publishable_fixture", presence: true };
 const topic = "team:team-id:epoch";
 beforeEach(() => {
   vi.clearAllMocks();
@@ -64,17 +64,18 @@ it("reconciles after joining, merges tabs, throttles typing and retires the prev
     { initialProps: { room: topic } },
   );
   await waitFor(() => expect(channel.subscribe).toHaveBeenCalled());
-  expect(client.channel).toHaveBeenCalledWith(topic, { config: { private: true } });
+  expect(client.channel).toHaveBeenCalledWith(topic, {
+    config: { private: true, presence: { key: "self", enabled: true } },
+  });
   act(() => subscribed("SUBSCRIBED"));
   await waitFor(() => expect(change).toHaveBeenCalledWith("sync"));
-  expect(channel.track).toHaveBeenCalledWith({ member: "self", typingUntil: 0 });
+  expect(channel.track).toHaveBeenCalledWith({ typingUntil: 0 });
   channel.presenceState.mockReturnValue({
-    tab1: [{ member: "peer", typingUntil: 0 }],
-    tab2: [{ member: "peer", typingUntil: Date.now() + 3000 }],
+    peer: [{ typingUntil: 0 }, { typingUntil: Date.now() + 3000 }],
   });
   act(() => handlers.get("presencesync")!());
   expect(Object.keys(result.current.presence)).toEqual(["peer"]);
-  channel.presenceState.mockReturnValue({ tab1: [{ member: "peer", typingUntil: 0 }] });
+  channel.presenceState.mockReturnValue({ peer: [{ typingUntil: 0 }] });
   act(() => handlers.get("presencesync")!());
   expect(result.current.presence).toEqual({ peer: 0 });
   act(() => {
@@ -85,24 +86,51 @@ it("reconciles after joining, merges tabs, throttles typing and retires the prev
   expect(channel.track).toHaveBeenCalledTimes(3);
   act(() => handlers.get("broadcastmessages")!());
   await waitFor(() => expect(change).toHaveBeenCalledWith("messages"));
-  vi.useFakeTimers();
-  try {
-    act(() => {
-      subscribed("CHANNEL_ERROR");
-      subscribed("SUBSCRIBED");
-    });
-    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
-    expect(client.channel).toHaveBeenCalledTimes(1);
-    expect(result.current.connection).toBe("Live");
-  } finally {
-    vi.useRealTimers();
-  }
+  act(() => subscribed("CHANNEL_ERROR"));
+  await waitFor(() => expect(client.channel).toHaveBeenCalledTimes(2));
+  act(() => subscribed("SUBSCRIBED"));
+  await waitFor(() => expect(result.current.connection).toBe("Live"));
+  const oldMessage = handlers.get("broadcastmessages")!;
+  const oldRoster = handlers.get("broadcastroster")!;
+  change.mockClear();
+  act(() => oldRoster());
+  act(() => oldMessage());
+  await waitFor(() => expect(change).toHaveBeenCalledWith("roster"));
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  expect(change.mock.calls.some(([kind]) => kind === "messages")).toBe(false);
   rerender({ room: topic + "2" });
   await waitFor(() =>
-    expect(client.channel).toHaveBeenCalledWith(topic + "2", { config: { private: true } }),
+  expect(client.channel).toHaveBeenCalledWith(topic + "2", {
+    config: { private: true, presence: { key: "self", enabled: true } },
+  }),
   );
-  expect(client.removeAllChannels).toHaveBeenCalledTimes(1);
-  expect(stop).toHaveBeenCalledTimes(1);
+  expect(client.removeAllChannels).toHaveBeenCalledTimes(3);
+  expect(stop).toHaveBeenCalledTimes(3);
   unmount();
-  expect(client.removeAllChannels).toHaveBeenCalledTimes(2);
+  expect(client.removeAllChannels).toHaveBeenCalledTimes(4);
+});
+
+it("keeps durable live updates available while Presence and typing are disabled", async () => {
+  let subscribed: (status: string) => void = () => {};
+  const channel = {
+    on: vi.fn(() => channel),
+    subscribe: vi.fn((fn: (status: string) => void) => { subscribed = fn; }),
+    presenceState: vi.fn(),
+    track: vi.fn().mockResolvedValue("ok"),
+  };
+  const client = {
+    channel: vi.fn(() => channel),
+    realtime: { setAuth: vi.fn() },
+    removeAllChannels: vi.fn(),
+  };
+  createClient.mockReturnValue(client);
+  const { result } = renderHook(() => useWorkspaceLive(user, { ...config, presence: false }, [topic], "self", vi.fn()));
+  await waitFor(() => expect(channel.subscribe).toHaveBeenCalled());
+  act(() => subscribed("SUBSCRIBED"));
+  await waitFor(() => expect(result.current.connection).toBe("Live"));
+  expect(result.current.presenceEnabled).toBe(false);
+  expect(channel.track).not.toHaveBeenCalled();
+  expect(channel.on).not.toHaveBeenCalledWith("presence", expect.anything(), expect.anything());
+  act(() => result.current.typing(true));
+  expect(channel.track).not.toHaveBeenCalled();
 });

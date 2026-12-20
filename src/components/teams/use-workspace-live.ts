@@ -26,16 +26,26 @@ export function useWorkspaceLive(
   const notify = useEffectEvent(onChange);
   const key = config?.key;
   const url = config?.url;
+  const presenceEnabled = config?.presence === true;
   const rooms = [...new Set(topics)].sort().join(",");
   const failures = useRef(0);
+  const generationRef = useRef<symbol | null>(null);
 
   useEffect(() => {
+    const generation = Symbol("workspace-live");
+    generationRef.current = generation;
     let active = true;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let changeTimer: ReturnType<typeof setTimeout> | undefined;
     const pending = new Set<WorkspaceChange>();
     const changed = (kind: WorkspaceChange) => {
-      if (!active) return;
+      if (!active || generationRef.current !== generation) return;
+      if (kind === "roster") {
+        pending.clear();
+        notify("roster");
+        retireForRoster();
+        return;
+      }
       pending.add(kind);
       if (changeTimer) return;
       changeTimer = setTimeout(() => {
@@ -48,7 +58,7 @@ export function useWorkspaceLive(
     let stopToken: (() => void) | undefined;
     let client: SupabaseClient | undefined;
     function reconnect() {
-      if (!active || retryTimer) return;
+      if (!active || generationRef.current !== generation || retryTimer) return;
       setConnection(navigator.onLine ? "Reconnecting" : "Offline");
       setPresence({});
       room.current = null;
@@ -56,6 +66,20 @@ export function useWorkspaceLive(
         () => retry((n) => n + 1),
         Math.min(60000, 2000 * 2 ** Math.min(failures.current++, 5)),
       );
+    }
+    function retireForRoster() {
+      if (generationRef.current !== generation) return;
+      generationRef.current = null;
+      clearTimeout(changeTimer);
+      changeTimer = undefined;
+      clearTimeout(retryTimer);
+      retryTimer = undefined;
+      room.current = null;
+      setPresence({});
+      const retiring = client;
+      client = undefined;
+      void retiring?.removeAllChannels();
+      retry((n) => n + 1);
     }
     async function start() {
       setPresence({});
@@ -90,34 +114,39 @@ export function useWorkspaceLive(
       if (!active) return;
       const joined = new Set<string>();
       for (const topic of list) {
-        const channel = current.channel(topic, { config: { private: true } });
+        const channel = current.channel(topic, {
+          config: {
+            private: true,
+            ...(self && presenceEnabled ? { presence: { key: self, enabled: true } } : {}),
+          },
+        });
         for (const event of events) channel.on("broadcast", { event }, () => changed(event));
-        if (self)
+        if (self && presenceEnabled)
           channel.on("presence", { event: "sync" }, () => {
-            if (!active) return;
+            if (!active || generationRef.current !== generation) return;
             const people: Record<string, number> = Object.create(null);
-            for (const metas of Object.values(
-              channel.presenceState<{ member: string; typingUntil: number }>(),
+            for (const [member, metas] of Object.entries(
+              channel.presenceState<{ typingUntil?: number }>(),
             )) {
               for (const meta of metas) {
-                if (typeof meta.member !== "string") continue;
-                const until = Number.isFinite(meta.typingUntil)
-                  ? Math.min(meta.typingUntil, Date.now() + 6000)
+                const typingUntil = meta.typingUntil;
+                const until = typeof typingUntil === "number" && Number.isFinite(typingUntil)
+                  ? Math.min(typingUntil, Date.now() + 6000)
                   : 0;
-                people[meta.member] = Math.max(people[meta.member] ?? 0, until);
+                people[member] = Math.max(people[member] ?? 0, until);
               }
             }
             setPresence(people);
           });
         channel.subscribe((status) => {
-          if (!active) return;
+          if (!active || generationRef.current !== generation) return;
           if (status === "SUBSCRIBED") {
             joined.add(topic);
-            if (self) {
+            if (self && presenceEnabled) {
               room.current = channel;
               lastTyping.current = 0;
               void channel
-                .track({ member: self, typingUntil: 0 })
+                .track({ typingUntil: 0 })
                 .then((result) => {
                   if (result !== "ok") reconnect();
                 })
@@ -132,13 +161,12 @@ export function useWorkspaceLive(
             }
           } else {
             joined.delete(topic);
-            reconnect();
             changed("roster");
           }
         });
       }
       stopToken = onIdTokenChanged(firebase, async (currentUser) => {
-        if (!active) return;
+        if (!active || generationRef.current !== generation) return;
         if (currentUser?.uid !== user.uid) {
           active = false;
           clearTimeout(changeTimer);
@@ -174,6 +202,7 @@ export function useWorkspaceLive(
     void start().catch(reconnect);
     return () => {
       active = false;
+      if (generationRef.current === generation) generationRef.current = null;
       room.current = null;
       clearTimeout(retryTimer);
       clearTimeout(changeTimer);
@@ -183,15 +212,15 @@ export function useWorkspaceLive(
       window.removeEventListener("offline", offline);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [user, url, key, rooms, self, attempt]);
+  }, [user, url, key, presenceEnabled, rooms, self, attempt]);
 
   function typing(isTyping: boolean) {
-    if (!room.current || !self) return;
+    if (!room.current || !self || !presenceEnabled) return;
     const now = Date.now();
     if (isTyping ? now - lastTyping.current < 3000 : lastTyping.current === 0) return;
     lastTyping.current = isTyping ? now : 0;
-    void room.current.track({ member: self, typingUntil: isTyping ? now + 5200 : 0 }).catch(() => {});
+    void room.current.track({ typingUntil: isTyping ? now + 5200 : 0 }).catch(() => {});
   }
 
-  return { connection, presence, typing };
+  return { connection, presence, presenceEnabled, typing };
 }

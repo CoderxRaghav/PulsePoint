@@ -16,6 +16,7 @@ interface StudentProfileDoc {
   github?: string;
   linkedin?: string;
   visibleToStudents?: boolean;
+  completed?: boolean;
 }
 
 /** The stored profile keeps skills as `{ name, category, level }` objects. */
@@ -88,7 +89,7 @@ export async function GET(
 
     for (const row of profileRows || []) {
       const p = row.profile as StudentProfileDoc;
-      if (!p || p.visibleToStudents === false) continue;
+      if (!p || p.completed !== true || p.visibleToStudents === false) continue;
 
       const normalizedSkills = (Array.isArray(p.skills) ? p.skills : [])
         .map(skillName)

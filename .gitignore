@@ -12,6 +12,17 @@
 
 # testing
 /coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/.playwright-mcp/
+/localhost_*.report.html
+*.trace.zip
+*.webm
+*.dpapi
+*.env.txt
+*firebase-adminsdk*.json
+*.sql.gz
 
 # next.js
 /.next/

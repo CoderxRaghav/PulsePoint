@@ -35,6 +35,7 @@ describe("workspace routes", () => {
   });
   it("uses the verified actor and stable client key", async () => {
     expect((await POST(req({ key, body: "  Hi team  " }), ctx)).status).toBe(201);
+    expect(verify).toHaveBeenCalledWith("test-token", true);
     expect(rpc).toHaveBeenCalledWith("workspace_post", {
       team,
       actor: "verified-member",
