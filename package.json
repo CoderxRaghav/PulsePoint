@@ -12,6 +12,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:e2e": "node tests/e2e/e2e-run.cjs && node tests/e2e/e2e-cleanup.cjs",
+    "test:e2e:workspace": "node tests/e2e/workspace-browser-run.cjs",
+    "test:e2e:workspace:security-fixtures": "node tests/e2e/workspace-realtime-security-fixtures.cjs",
     "seed:hackathons": "node scripts/seed-hackathons.mjs"
   },
   "dependencies": {
@@ -23,6 +25,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "^4",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

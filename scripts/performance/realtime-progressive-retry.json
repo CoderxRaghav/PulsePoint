@@ -1,0 +1,13 @@
+{
+  "isolatedSupabase": "mddbbhemdpdwwupyblsq",
+  "isolatedFirebase": "pulsepoint-workspace-e2e",
+  "stages": [25, 50, 70, 100],
+  "modes": [],
+  "rps": 2,
+  "seconds": 10,
+  "warmupSeconds": 1,
+  "maxRequests": 1800,
+  "timeoutMs": 15000,
+  "realtimeSamplesPerTeam": 1,
+  "maxRunSeconds": 1800
+}

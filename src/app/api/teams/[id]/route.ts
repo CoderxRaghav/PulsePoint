@@ -101,13 +101,7 @@ export async function PATCH(
   try {
     const supabase = getSupabaseAdminClient();
     if (isRecord(body) && body.action === "archive" && Object.keys(body).length === 1) {
-      const { data, error } = await supabase.from("teams")
-        .update({ archived_at: new Date().toISOString(), recruitment_status: "closed", positions_open: 0 })
-        .eq("id", id)
-        .eq("leader_uid", uid)
-        .is("archived_at", null)
-        .select("id")
-        .maybeSingle();
+      const { data, error } = await supabase.rpc("archive_team", { p_actor_uid: uid, p_team_id: id });
       if (error) throw error;
       if (!data) return teamJson({ error: "Team not found or you are not its leader." }, 403);
       return teamJson({ success: true, archived: true });
